@@ -419,6 +419,8 @@ def _collect_numbers(value, out: set[float]) -> None:
     elif isinstance(value, (int, float)):
         number = float(value)
         out.update([number, number / 1000.0, number * 100.0])
+        if number >= 100.0:
+            out.add(float(round(number)))
     elif isinstance(value, str):
         for token in re.findall(_NUMBER_RE, value):
             out.update(_number_candidates(token))
@@ -502,6 +504,7 @@ class InsightService:
         payload = {
             "model": self.settings.ollama_model,
             "stream": False,
+            "think": False,
             "format": "json",
             "options": {"num_predict": 256, "num_ctx": 2048},
             "messages": [
