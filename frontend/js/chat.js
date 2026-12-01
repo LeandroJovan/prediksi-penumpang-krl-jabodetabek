@@ -80,7 +80,7 @@
     if (!fetchImpl) throw new ChatError("network", "fetch tidak tersedia");
     const base = o.baseUrl != null ? o.baseUrl : (typeof window !== "undefined" && window.KRL_API_BASE) || "";
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), o.timeoutMs || 20000) : null;
+    const timer = controller ? setTimeout(() => controller.abort(), o.timeoutMs || 65000) : null;
     let response;
     try {
       response = await fetchImpl(`${base}/api/v1/chat`, {

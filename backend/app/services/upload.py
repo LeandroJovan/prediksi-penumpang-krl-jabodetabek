@@ -12,8 +12,11 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import os
 import shutil
+import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -145,10 +148,11 @@ class PipelineRunner:
         """Simpan unggahan lalu jadwalkan pipeline. Harus dipanggil dari event loop; tolak bila sedang berjalan."""
         if self.is_running():
             raise UploadError("Pipeline sedang berjalan. Tunggu sampai selesai.")
-        merged = pd.concat(
-            [self.read_overlay()[lambda d: ~d["year_month"].isin(new_rows["year_month"])], new_rows],
-            ignore_index=True,
-        ).sort_values("year_month")
+        lama = self.read_overlay()
+        lama = lama[~lama["year_month"].isin(new_rows["year_month"])]
+        merged = (pd.concat([lama, new_rows], ignore_index=True) if len(lama) else new_rows.copy()).sort_values(
+            "year_month"
+        )
         self.state = PipelineState(status="running", step="menyimpan data", started_at=time.time(), rows=len(new_rows))
         self._task = asyncio.create_task(self._run(merged, on_success))
 
@@ -179,7 +183,7 @@ class PipelineRunner:
             logger.exception("Pipeline unggahan gagal")
             self._restore(backup, had_overlay)
             self.state.status, self.state.step = "failed", None
-            self.state.message = f"Pipeline gagal ({exc}). Data dan hasil sebelumnya dikembalikan."
+            self.state.message = f"Pipeline gagal ({type(exc).__name__}: {exc}). Data dan hasil sebelumnya dikembalikan."
         finally:
             self.state.finished_at = time.time()
             shutil.rmtree(backup, ignore_errors=True)
@@ -204,25 +208,30 @@ class PipelineRunner:
             shutil.copy2(src, dst)
 
     async def _exec(self, cmd: list[str], timeout: int) -> None:
-        proc = await asyncio.create_subprocess_exec(
-            *cmd, cwd=str(self.root), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
-        )
+        """Jalankan subprocess di thread (``asyncio.create_subprocess_exec`` tidak jalan di loop Windows uvicorn)."""
+        await asyncio.to_thread(self._exec_blocking, cmd, timeout)
 
-        async def pump() -> None:
+    def _exec_blocking(self, cmd: list[str], timeout: int) -> None:
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+        proc = subprocess.Popen(
+            cmd, cwd=str(self.root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+        )
+        timer = threading.Timer(timeout, proc.kill)
+        timer.start()
+        try:
             assert proc.stdout is not None
-            async for raw in proc.stdout:
-                line = raw.decode("utf-8", "replace").rstrip()
+            for raw in proc.stdout:
+                line = raw.rstrip()
                 if line:
                     self.state.log_tail.append(line[:300])
                     del self.state.log_tail[:-50]
-
-        try:
-            await asyncio.wait_for(asyncio.gather(pump(), proc.wait()), timeout)
-        except asyncio.TimeoutError:
-            proc.kill()
-            raise RuntimeError("melebihi batas waktu") from None
+            proc.wait()
+        finally:
+            timer.cancel()
         if proc.returncode != 0:
-            raise RuntimeError(f"{Path(cmd[1]).name} keluar dengan kode {proc.returncode}")
+            ekor = next((x for x in reversed(self.state.log_tail) if x.strip()), "")
+            raise RuntimeError(f"{Path(cmd[1]).name} keluar dengan kode {proc.returncode}: {ekor}")
 
 
 runner = PipelineRunner()
