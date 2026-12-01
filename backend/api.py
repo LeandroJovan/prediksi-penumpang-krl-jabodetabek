@@ -192,6 +192,31 @@ def build_dashboard_bundle(ambang_kapasitas=cfg.AMBANG_KAPASITAS):
             elif r.subset in ["bersih", "pasca_covid"]:
                 eval_pasca_covid.append(item)
 
+    # 4. Validasi: aktual vs prediksi backtest (LightGBM, horizon 1, hanya bulan bersih COVID)
+    validasi_list = []
+    bt_file = FOLDER_OUTPUT / "backtest_final_semua_model.csv"
+    if bt_file.exists():
+        df_bt = pd.read_csv(bt_file)
+        df_bt = df_bt[(df_bt["model"] == "LightGBM") & (df_bt["horizon"] == 1) & (df_bt["bersih"] == 1)]
+        # Ambang atas/bawah = prediksi + q_hat conformal horizon 1 (outputs/q_hat_conformal.csv)
+        q = {}
+        q_file = FOLDER_OUTPUT / "q_hat_conformal.csv"
+        if q_file.exists():
+            df_q = pd.read_csv(q_file)
+            df_q = df_q[df_q["horizon"] == 1]
+            for r in df_q.itertuples():
+                q[int(round(float(r.level) * 100))] = (float(r.q_lo), float(r.q_hi))
+        for r in df_bt.sort_values("tanggal_target").itertuples():
+            item = {
+                "bulan": str(r.tanggal_target)[:7],
+                "aktual": round(float(r.y_true), 1),
+                "prediksi": round(float(r.y_pred), 1),
+            }
+            for lv, (qlo, qhi) in q.items():
+                item[f"l{lv}"] = round(float(r.y_pred) + qlo, 1)
+                item[f"u{lv}"] = round(float(r.y_pred) + qhi, 1)
+            validasi_list.append(item)
+
     periode_label = "--"
     if hist_list:
         periode_label = f"{hist_list[0]['bulan']} s.d. {hist_list[-1]['bulan']}"
@@ -212,6 +237,7 @@ def build_dashboard_bundle(ambang_kapasitas=cfg.AMBANG_KAPASITAS):
         },
         "historis": hist_list,
         "forecast": fc_list,
+        "validasi": validasi_list,
         "evaluasi": {
             "keseluruhan": eval_keseluruhan,
             "pasca_covid": eval_pasca_covid,

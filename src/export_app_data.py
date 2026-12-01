@@ -27,6 +27,7 @@ PATH_DATA_FINAL = os.path.join(DIR_ROOT, "data", "processed", "data_final.csv")
 PATH_METRIK_BASELINE = os.path.join(DIR_ROOT, "outputs", "metrik_baseline.csv")
 PATH_BACKTEST_BASELINE = os.path.join(DIR_ROOT, "outputs", "backtest_baseline.csv")
 PATH_PREDIKSI = os.path.join(DIR_ROOT, "outputs", "prediksi_future_6bln.csv")
+PATH_BACKTEST_FINAL = os.path.join(DIR_ROOT, "outputs", "backtest_final_semua_model.csv")
 PATH_Q_HAT = os.path.join(DIR_ROOT, "outputs", "q_hat_conformal.csv")
 PATH_OUTPUT_JSON = os.path.join(DIR_ROOT, "frontend", "data", "data.json")
 
@@ -232,6 +233,21 @@ def generate_dashboard_data():
         for level in KOLOM_INTERVAL_CSV
     }
 
+    # Validasi: aktual vs prediksi backtest (LightGBM, horizon 1, hanya bulan bersih COVID)
+    validasi = []
+    if os.path.exists(PATH_BACKTEST_FINAL):
+        bt = pd.read_csv(PATH_BACKTEST_FINAL)
+        bt = bt[(bt["model"] == "LightGBM") & (bt["horizon"] == 1) & (bt["bersih"] == 1)].sort_values("tanggal_target")
+        # Ambang atas/bawah = prediksi + q_hat conformal horizon 1
+        qh = q_df[q_df["horizon"] == 1]
+        q1 = {int(round(float(r.level) * 100)): (float(r.q_lo), float(r.q_hi)) for r in qh.itertuples()}
+        for r in bt.itertuples():
+            item = {"bulan": str(r.tanggal_target)[:7], "aktual": round(float(r.y_true), 1), "prediksi": round(float(r.y_pred), 1)}
+            for lv, (qlo, qhi) in q1.items():
+                item[f"l{lv}"] = round(float(r.y_pred) + qlo, 1)
+                item[f"u{lv}"] = round(float(r.y_pred) + qhi, 1)
+            validasi.append(item)
+
     data_payload = {
         "_catatan": "Otomatis digenerate dari pipeline Machine Learning tim (src/export_app_data.py). Satuan: ribu penumpang. Format bulan: YYYY-MM.",
         "meta": {
@@ -255,6 +271,7 @@ def generate_dashboard_data():
         },
         "historis": historis,
         "forecast": forecast,
+        "validasi": validasi,
         "evaluasi": {
             "keseluruhan": evaluasi_keseluruhan,
             "pasca_covid": evaluasi_pasca_covid

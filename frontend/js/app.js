@@ -13,9 +13,10 @@ const PAGES = [
   ['prediksi', 'Prediksi Penumpang', '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'],
   ['historis', 'Analisis Historis', '<path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 5-6"/>'],
   ['risiko', 'Risiko Kapasitas', '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'],
+  ['unggah', 'Unggah Data', '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>'],
   ['chat', 'Asisten AI', '<rect x="3" y="11" width="18" height="10" rx="3"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 15h.01M16 15h.01"/>']
 ];
-let D, ambang, charts = {};
+let D, ambang, charts = {}, isLive = false;
 function DEMO_FLAG() { return typeof DEMO !== 'undefined' ? DEMO : new URLSearchParams(location.search).has('demo'); }
 
 /* ---------- Logika risiko (aturan tetap sesuai rancangan) ---------- */
@@ -71,6 +72,7 @@ async function load() {
   try {
     if (demo) D = demoData();
     else { const res = await fetchBundle(); D = res.bundle; live = res.live; }
+    isLive = live;
   }
   catch (e) { D = null; }
   if (!D) { $('#view').innerHTML = '<div class="card"><div class="empty">Gagal memuat data/data.json. Jalankan lewat server lokal (mis. <code>python -m http.server</code>).</div></div>'; return; }
@@ -105,11 +107,19 @@ function forecastChart(id, fc, withHist = true, nh = 36) {
   const pad = (arr) => [...Array(n).fill(null), ...arr];
   const act = [...H.map((r) => r.nilai), ...fc.map(() => null)];
   const pt = pad(fc.map((r) => r.titik)); if (n) pt[n - 1] = H[n - 1].nilai;
+  const V = Object.fromEntries((D.validasi || []).map((r) => [r.bulan, r]));
+  const vv = (k) => L.map((m) => (m in V && V[m][k] != null ? V[m][k] : null));
+  const val = vv('prediksi');
+  const vband = (k, f, c, lbl) => ({ label: lbl, data: vv(k), borderWidth: 0, pointRadius: 0, fill: f, backgroundColor: c, spanGaps: false });
   const band = (k, f, c, lbl) => ({ label: lbl, data: pad(fc.map((r) => r[k])), borderWidth: 0, pointRadius: 0, fill: f, backgroundColor: c });
   chart(id, { type: 'line', data: { labels: L, datasets: [
     band('l95', false, 'transparent', 'Batas bawah 95%'), band('u95', '-1', 'rgba(18,48,92,.10)', 'Skenario padat (95%)'),
     band('l80', false, 'transparent', 'Batas bawah 80%'), band('u80', '-1', 'rgba(18,48,92,.22)', 'Skenario cukup padat (80%)'),
     { label: 'Aktual', data: act, borderColor: NAVY, borderWidth: 2, pointRadius: 0, tension: .2 },
+    ...(val.some((x) => x != null) ? [
+      vband('l95', false, 'transparent', 'Batas bawah validasi 95%'), vband('u95', '-1', 'rgba(245,158,11,.10)', 'Ambang validasi 95%'),
+      vband('l80', false, 'transparent', 'Batas bawah validasi 80%'), vband('u80', '-1', 'rgba(245,158,11,.22)', 'Ambang validasi 80%'),
+      { label: 'Prediksi (validasi)', data: val, borderColor: '#f59e0b', borderWidth: 2, pointRadius: 2.5, tension: .2, spanGaps: false }] : []),
     { label: 'Perkiraan', data: pt, borderColor: '#2563eb', borderDash: [6, 4], borderWidth: 2, pointRadius: 3 }] },
     options: { plugins: { legend: { position: 'bottom', labels: { filter: (i) => !/Batas bawah/.test(i.text), usePointStyle: true } },
       tooltip: { callbacks: { title: (i) => bln(i[0].label), label: (c) => c.raw == null ? null : ` ${c.dataset.label}: ${fmt(c.raw)} ribu` } } },
@@ -213,7 +223,7 @@ const pages = {
       <div class="card k2"><div class="ch"><div><h2>Penumpang bulan terakhir</h2><div class="sub">${lastH ? bln(lastH.bulan) : 'Menunggu data'}</div></div>${arr('#historis')}</div><div class="num">${num(lastH?.nilai)}${dl(chg)}</div></div>
       <div class="card k1"><div class="ch"><div><h2>Prediksi bulan berikutnya</h2><div class="sub">${f1 ? bln(f1.bulan) : 'Menunggu data'}</div></div>${arr('#prediksi')}</div><div class="num">${num(f1?.titik)}</div></div>
       <div class="card k3"><div class="ch"><div><h2>Skenario padat (95%)</h2><div class="sub">Kemungkinan terburuk, bukan angka pasti</div></div>${arr('#risiko')}</div><div class="num">${num(f1?.u95)}</div></div>
-      <div class="card cc"><div class="ch"><div><h2>Tren historis dan prediksi</h2><div class="sub">ribu penumpang, interval 80% dan 95%</div></div><div class="hr"><div class="seg" id="win"><button data-n="12">12 bln</button><button data-n="36" class="on">36 bln</button><button data-n="9999">Semua</button></div>${arr('#prediksi')}</div></div><div class="chart">${hasF() ? '<canvas id="c1"></canvas>' : empty()}</div></div>
+      <div class="card cc"><div class="ch"><div><h2>Tren historis dan prediksi</h2><div class="sub">ribu penumpang, aktual vs prediksi validasi (bulan bersih COVID), interval 80% dan 95%</div></div><div class="hr"><div class="seg" id="win"><button data-n="12">12 bln</button><button data-n="36" class="on">36 bln</button><button data-n="9999">Semua</button></div>${arr('#prediksi')}</div></div><div class="chart">${hasF() ? '<canvas id="c1"></canvas>' : empty()}</div></div>
       <div class="card navy st"><div class="ch"><div><h2>Status risiko kapasitas</h2><div class="sub">Berdasarkan skenario padat (95%)</div></div>${arr('#risiko')}</div>
         ${badge(r1.s)}<div class="num">${r1.p != null ? pf.format(r1.p) + '%' : '--'} <small style="color:#9fb0cc">dari kapasitas</small></div>
         <div class="bar"><b style="width:${Math.min(r1.p || 0, 100)}%;background:${COL[r1.s] || '#94a3b8'}"></b></div>
@@ -290,6 +300,50 @@ const pages = {
       $('#sens').innerHTML = '<table><tr><th>Skenario</th><th>Kapasitas layanan</th><th>Kritis / Waspada</th></tr>' + [['-10%', .9], ['-5%', .95], ['Dasar', 1], ['+5%', 1.05], ['+10%', 1.1]].map(([n, f]) => { const S = F.map((r) => risk(r.u95, ambang * f).s); return `<tr><td>${n}</td><td>${fmt(ambang * f)}</td><td>${S.filter((s) => s === 'kritis').length} / ${S.filter((s) => s === 'waspada').length} bulan</td></tr>`; }).join('') + '</table>';
     };
     $('#thr').onchange = (e) => { ambang = e.target.value ? +e.target.value : null; draw(); }; draw();
+  },
+
+  unggah() {
+    const base = (typeof window !== 'undefined' && window.KRL_API_BASE) || '';
+    $('#view').innerHTML = head('Unggah Data|Penumpang', 'Tambah atau perbarui data penumpang bulanan, lalu pipeline dijalankan ulang otomatis') + `
+    <div class="note">Format CSV: dua kolom <code>bulan</code> (YYYY-MM) dan <code>penumpang_ribu</code> (ribu penumpang). Bulan yang sudah ada akan <b>ditimpa</b>; bulan baru harus menyambung tanpa celah dari bulan terakhir (${D.meta.periode_data || '--'}), maksimal sampai 2027-06. Setelah unggah, pipeline melatih ulang model dan menghitung prakiraan baru, <b>proses ini bisa memakan waktu puluhan menit</b>. Jika gagal, data dan hasil sebelumnya dikembalikan otomatis.</div>
+    ${isLive ? '' : '<div class="note" style="border-color:#dc2626">Backend tidak terhubung (dashboard memakai data statis), unggah tidak dapat dilakukan.</div>'}
+    <div class="card"><div class="tools" style="flex-wrap:wrap;gap:12px">
+      <label>Kunci admin <input type="password" id="up-key" autocomplete="off" placeholder="X-API-Key"></label>
+      <label>File CSV <input type="file" id="up-file" accept=".csv,text/csv"></label>
+      <button class="btn acc" id="up-btn" ${isLive ? '' : 'disabled'}>Unggah dan jalankan pipeline</button></div>
+      <p id="up-msg" class="meta" style="margin:12px 0 0" role="status"></p>
+      <pre id="up-log" class="meta" style="margin:8px 0 0;max-height:220px;overflow:auto;white-space:pre-wrap"></pre></div>`;
+    const msg = $('#up-msg'), logEl = $('#up-log'), btn = $('#up-btn');
+    let timer = null;
+    const hdr = () => ({ 'X-API-Key': $('#up-key').value });
+    const err = async (r) => { try { const j = await r.json(); return j.detail || j.title || `HTTP ${r.status}`; } catch (e) { return `HTTP ${r.status}`; } };
+    const poll = async () => {
+      try {
+        const r = await fetch(`${base}/api/v1/admin/pipeline-status`, { headers: hdr() });
+        if (!r.ok) throw new Error(await err(r));
+        const st = (await r.json()).data;
+        logEl.textContent = (st.log_tail || []).join('\n');
+        if (st.status === 'running') { msg.textContent = `Berjalan: ${st.step || '...'}`; timer = setTimeout(poll, 5000); return; }
+        btn.disabled = false;
+        msg.textContent = st.message || st.status;
+        if (st.status === 'success') load();
+      } catch (e) { msg.textContent = `Gagal membaca status: ${e.message}`; btn.disabled = false; }
+    };
+    btn.onclick = async () => {
+      const f = $('#up-file').files[0];
+      if (!f) { msg.textContent = 'Pilih file CSV terlebih dahulu.'; return; }
+      if (!$('#up-key').value) { msg.textContent = 'Isi kunci admin.'; return; }
+      btn.disabled = true; msg.textContent = 'Mengunggah...'; logEl.textContent = '';
+      const fd = new FormData(); fd.append('file', f);
+      try {
+        const r = await fetch(`${base}/api/v1/admin/upload-penumpang`, { method: 'POST', headers: hdr(), body: fd });
+        if (!r.ok) { msg.textContent = `Ditolak: ${await err(r)}`; btn.disabled = false; return; }
+        const d = (await r.json()).data;
+        msg.textContent = `Diterima ${d.accepted} bulan (${d.first} s.d. ${d.last}). Pipeline berjalan...`;
+        timer = setTimeout(poll, 3000);
+      } catch (e) { msg.textContent = `Gagal mengunggah: ${e.message}`; btn.disabled = false; }
+    };
+    window.addEventListener('hashchange', () => clearTimeout(timer), { once: true });
   },
 
   chat() {
