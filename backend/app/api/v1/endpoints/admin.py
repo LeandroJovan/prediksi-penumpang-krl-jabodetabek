@@ -1,7 +1,8 @@
 import logging
+from datetime import date
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +13,7 @@ from backend.app.core.pipeline_data import data_bounds
 from backend.app.core.security import admin_key_is_usable, rate_limit, require_admin_api_key
 from backend.app.db.models import Actual, Metric, ModelRun
 from backend.app.db.queries import get_active_model_run
+from backend.app.services.upload import MAX_UPLOAD_BYTES, UploadError, parse_upload, runner
 from backend.cli.seed_data import seed_all
 
 logger = logging.getLogger("krl_backend.admin")
@@ -162,3 +164,43 @@ async def admin_activate_model(
         cache_cleared=removed,
     )
     return {"data": {"run_id": run_id, "is_active": True, "changed": True, "cache_cleared": removed}}
+
+
+@router.post("/upload-penumpang", status_code=202)
+async def admin_upload_penumpang(request: Request, file: UploadFile = File(...)) -> dict:
+    """Unggah CSV data penumpang (kolom ``bulan`` YYYY-MM dan ``penumpang_ribu``), lalu jalankan ulang pipeline.
+
+    Validasi sinkron (422 bila CSV tidak valid); pipeline berjalan di latar belakang, pantau lewat
+    ``GET /admin/pipeline-status``. Bila pipeline gagal, data dan hasil sebelumnya dikembalikan otomatis.
+    """
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    _, last = data_bounds()
+    try:
+        rows = parse_upload(content, last.strftime("%Y-%m") if last else None)
+        cache = request.app.state.redis
+
+        async def on_success() -> None:
+            from backend.app.db.session import SessionLocal
+
+            async with SessionLocal() as session:
+                await seed_all(session=session)
+                for r in rows.itertuples():
+                    await session.execute(
+                        update(Actual)
+                        .where(Actual.period == date.fromisoformat(f"{r.year_month}-01"))
+                        .values(value_ribu=float(r.penumpang_ribu), source="Unggahan")
+                    )
+                await session.commit()
+            await clear_cache(cache)
+
+        runner.start(rows, on_success)
+    except UploadError as exc:
+        raise AppError("UPLOAD_INVALID", 422, str(exc)) from exc
+    _audit(request, "upload.penumpang", rows=len(rows), first=rows["year_month"].iloc[0], last=rows["year_month"].iloc[-1])
+    return {"data": {"accepted": len(rows), "first": rows["year_month"].iloc[0], "last": rows["year_month"].iloc[-1], **runner.state.as_dict()}}
+
+
+@router.get("/pipeline-status")
+async def admin_pipeline_status() -> dict:
+    """Status job pipeline terakhir (idle/running/success/failed) beserta ekor log."""
+    return {"data": runner.state.as_dict()}

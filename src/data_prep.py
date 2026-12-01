@@ -210,10 +210,30 @@ def gabung_semua(folder_raw, pola="Jumlah Penumpang Kereta Api*.csv"):
         })
 
     target = pd.concat(semua_tabel, ignore_index=True)
+    target = terapkan_unggahan(target, folder_raw)
     target = target.sort_values("year_month").reset_index(drop=True)
     tabel_validasi = pd.DataFrame(baris_validasi).sort_values("tahun").reset_index(drop=True)
 
     return target, tabel_validasi
+
+
+NAMA_FILE_UNGGAHAN = "unggahan_penumpang.csv"
+
+
+def terapkan_unggahan(target, folder_raw):
+    """
+    Terapkan data unggahan pengguna (folder_raw/unggahan_penumpang.csv, kolom
+    year_month dan penumpang_ribu) di atas data BPS: bulan yang sama ditimpa,
+    bulan baru ditambahkan. Bila file tidak ada, target dikembalikan apa adanya.
+    """
+    path = os.path.join(folder_raw, NAMA_FILE_UNGGAHAN)
+    if not os.path.exists(path):
+        return target
+    unggah = pd.read_csv(path, dtype={"year_month": str})[["year_month", "penumpang_ribu"]]
+    unggah["penumpang_ribu"] = unggah["penumpang_ribu"].astype(float)
+    print(f"Menerapkan {len(unggah)} bulan dari {NAMA_FILE_UNGGAHAN}")
+    sisa = target[~target["year_month"].isin(unggah["year_month"])]
+    return pd.concat([sisa, unggah], ignore_index=True)
 
 
 def potong_bulan_belum_rilis(target):

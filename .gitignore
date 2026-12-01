@@ -80,3 +80,6 @@ scratch/
 
 # AI agent instructions (keep local, do not push)
 AGENTS.md
+
+# Cadangan sementara saat pipeline unggahan berjalan
+.upload_backup/
