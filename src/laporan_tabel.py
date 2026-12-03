@@ -141,7 +141,7 @@ def tabel_risiko():
            "rasio_batas_atas_%", "status_risiko"]
     kol = [k for k in kol if k in d.columns]
     return (
-        "### Status risiko kapasitas\n\n"
+        "### Tingkat kepadatan\n\n"
         + d[kol].round(1).pipe(md_tabel)
         + "\n"
     )

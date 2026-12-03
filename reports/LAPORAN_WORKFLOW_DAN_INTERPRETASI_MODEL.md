@@ -128,12 +128,12 @@ Workflow pemodelan dibangun secara modular, terisolasi dari kebocoran data, dan 
 
 ### 3.7. Tahap 7: Evaluasi Komparatif & Pemilihan Model Terbaik (`src/metrics.py`, `06_evaluasi_risiko.ipynb`)
 
-Berikut adalah tabel rekapitulasi performa seluruh model yang dievaluasi melalui *rolling-origin backtest* pada **Periode Bersih Pasca-COVID ($n=180$ prediksi out-of-sample)**:
+MASE pada tabel dihitung sebagai MAE dibagi rata-rata `|y[t] - y[t-12]|` untuk pasangan bulan yang keduanya non-COVID (`src/metrics.py:49-64`), bukan dibagi MAE `seasonal_naive` hasil backtest.
 
 | Peringkat | Model | MASE | MAE (Ribu Orang) | RMSE (Ribu Orang) | MAPE (%) | Status Klaim Cerdas |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
-| 🥇 **1** | **SARIMAX $(0,1,1)(0,1,1)_{12}$** | **0.524** | **1.022,5** | **1.286,5** | **3.59%** | **Unggul Mutlak (Model Terbaik)** |
-| 🥈 **2** | **LightGBM Multi-Horizon** | **0.600** | **1.170,8** | **1.521,4** | **3.95%** | **Unggul Mutlak (Terbaik di $h=2,3$)** |
+| 🥇 **1** | **SARIMAX $(0,1,1)(0,1,1)_{12}$** | 0.526 | 1.025,5 | 1.292,1 | 3.60% | Terbaik pada subset bersih saja |
+| 2 | LightGBM Multi-Horizon (per hari kerja) | 0.554 | 1.080,1 | 1.337,7 | 3.68% | Model ramalan final (menang uji A/B target) |
 | 3 | SARIMA (Tanpa Regressor) | 0.656 | 1.279,7 | 1.600,4 | 4.46% | Mengalahkan Baseline |
 | 4 | ETS (Tanpa Musiman) | 0.783 | 1.527,9 | 1.877,2 | 5.25% | Baseline Pembanding |
 | 5 | Naive | 0.794 | 1.549,0 | 1.915,7 | 5.31% | Baseline Pembanding |
@@ -141,29 +141,29 @@ Berikut adalah tabel rekapitulasi performa seluruh model yang dievaluasi melalui
 | 7 | Seasonal Naive (Benchmark) | 1.086 | 2.117,5 | 2.362,9 | 7.37% | Benchmark Acuan (=1.0) |
 
 #### Rincian MASE per Horizon (Subset Bersih):
-| Horizon ($h$) | Seasonal Naive | Naive | ETS Tanpa Musim | SARIMA | SARIMAX | LightGBM | Model Pemenang Horizon |
+| Horizon | Seasonal Naive | Naive | ETS Tanpa Musim | SARIMA | SARIMAX | LightGBM | Terbaik |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **$h=1$** | 1.000 | 0.448 | 0.485 | 0.440 | **0.428** | 0.490 | **SARIMAX** |
-| **$h=2$** | 1.018 | 0.613 | 0.616 | 0.529 | 0.508 | **0.495** | **LightGBM** |
-| **$h=3$** | 1.036 | 0.751 | 0.735 | 0.589 | 0.540 | **0.500** | **LightGBM** |
-| **$h=4$** | 1.074 | 0.887 | 0.853 | 0.665 | **0.501** | 0.619 | **SARIMAX** |
-| **$h=5$** | 1.156 | 1.002 | 0.963 | 0.803 | **0.540** | 0.741 | **SARIMAX** |
-| **$h=6$** | 1.230 | 1.063 | 1.047 | 0.903 | **0.627** | 0.756 | **SARIMAX** |
+| h=1 | 1.110 | 0.736 | 0.752 | 0.626 | 0.457 | 0.394 | LightGBM |
+| h=2 | 1.096 | 0.726 | 0.713 | 0.598 | 0.618 | 0.561 | LightGBM |
+| h=3 | 1.099 | 0.704 | 0.686 | 0.629 | 0.622 | 0.567 | LightGBM |
+| h=4 | 1.099 | 0.874 | 0.859 | 0.698 | 0.482 | 0.635 | SARIMAX |
+| h=5 | 1.062 | 0.793 | 0.770 | 0.715 | 0.440 | 0.609 | SARIMAX |
+| h=6 | 1.038 | 0.964 | 0.945 | 0.687 | 0.532 | 0.586 | SARIMAX |
 
-#### Hasil Evaluasi Kualitas Interval Prediksi (Conformal Prediction):
-| Horizon ($h$) | $n$ Uji | Setengah Lebar $\hat{q}_{80}$ | Setengah Lebar $\hat{q}_{95}$ | PICP 80% (Target $\ge 80\%$) | PICP 95% (Target $\ge 95\%$) | Rata-rata Lebar MPIW 95% | Winkler Score 95% |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **$h=1$** | 34 | 1.660,8 | 2.265,5 | **82.4%** | **100.0%** | 4.531,0 | 4.531,0 |
-| **$h=2$** | 32 | 1.621,8 | 3.018,0 | **84.4%** | **100.0%** | 6.035,9 | 6.035,9 |
-| **$h=3$** | 30 | 1.467,3 | 2.958,0 | **83.3%** | **100.0%** | 5.916,1 | 5.916,1 |
-| **$h=4$** | 29 | 2.110,5 | 3.240,2 | **82.8%** | **100.0%** | 6.480,5 | 6.480,5 |
-| **$h=5$** | 28 | 3.118,7 | 4.074,8 | **85.7%** | **100.0%** | 8.149,7 | 8.149,7 |
-| **$h=6$** | 27 | 2.989,4 | 4.055,2 | **85.2%** | **100.0%** | 8.110,4 | 8.110,4 |
+#### Hasil Evaluasi Kualitas Interval Prediksi (kalibrasi bergulir, outputs/metrik_interval_conformal.csv):
+| Horizon | n uji | PICP 80% (target 80%) | MPIW 80% | PICP 95% (target 95%) | MPIW 95% | Winkler 95% |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| h=1 | 22 | 72.7 | 2253.3 | 90.9 | 3548.0 | 5006.6 |
+| h=2 | 19 | 73.7 | 3540.7 | 89.5 | 4803.8 | 5747.4 |
+| h=3 | 16 | 50.0 | 2710.6 | 87.5 | 4266.3 | 7760.9 |
+| h=4 | 14 | 64.3 | 3200.1 | 92.9 | 4678.3 | 5396.4 |
+| h=5 | 12 | 58.3 | 3060.3 | 91.7 | 4723.5 | 6654.6 |
+| h=6 | 10 | 30.0 | 2454.8 | 90.0 | 4537.6 | 5681.3 |
 
 ---
 
 ### 3.8. Tahap 8: Lapisan Keputusan Risiko Kapasitas (`06_evaluasi_risiko.ipynb`, `src/risk.py`)
-- **Parameter Ambang Kapasitas**: Ditetapkan sebesar **34.000 ribu orang/bulan** (34 juta penumpang/bulan, setara dengan $\approx 1,05 - 1,1$ juta penumpang per hari kerja, merujuk data batas armada KCI).
+   - **Parameter Ambang Kapasitas**: Ditetapkan sebesar **34.000 ribu orang/bulan** sebagai **asumsi proyek**, bukan kapasitas resmi.
 - **Aturan Keputusan Status Risiko (Berdasarkan Batas Atas Interval 95%)**:
   - **Aman**: Batas atas $< 90\%$ ambang ($< 30.600$ ribu orang).
   - **Waspada**: Batas atas antara $90\% - 100\%$ ambang ($30.600 - 34.000$ ribu orang).
@@ -184,15 +184,15 @@ Berikut adalah tabel rekapitulasi performa seluruh model yang dievaluasi melalui
 1. **Transformasi dari "Tebakan Titik" Menuju "Kuantifikasi Risiko Bergaransi"**:
    Operator KAI Commuter dan Kementerian Perhubungan tidak dapat mengambil keputusan investasi rangkaian KRL (*rolling stock*) hanya dari prediksi satu angka. Jika model hanya memprediksi 31,3 juta penumpang padahal realitasnya menyentuh 34,4 juta (karena batas atas ketidakpastian), stasiun transit utama (seperti Manggarai dan Tanah Abang) akan mengalami *crowd crush* (penumpukan penumpang di peron yang mengancam keselamatan). Batas atas conformal 95% berfungsi sebagai **perisai keselamatan operasional (*fail-safe operational buffer*)**.
 2. **Perencanaan Jadwal Perawatan Armada (*Maintenance Scheduling*)**:
-   Pada bulan-bulan berstatus **Waspada** (misalnya September dan November 2026), operator memiliki ruang aman untuk melakukan perawatan rutin berkala (*overhaul*) pada sebagian trainset. Sebaliknya, pada bulan berstatus **Kritis** (Oktober, Desember 2026, Januari, Februari 2027), seluruh armada siap operasi (*full fleet readiness*) wajib dimaksimalkan tanpa ada trainset yang diistirahatkan.
+   Pada bulan berstatus **Waspada**, operator dapat melakukan perawatan rutin dengan pemantauan kapasitas. Pada bulan berstatus **Kritis** (Oktober dan Desember 2026), kesiapan armada perlu dimaksimalkan berdasarkan indikator sistem.
 3. **Justifikasi Empiris Pengadaan Rangkaian KRL Baru**:
    Dengan terbuktinya pertumbuhan permintaan sebesar +8.25% per tahun pasca-COVID, proyeksi model memberikan bukti kuantitatif bagi pemerintah untuk mempercepat pengadaan KRL baru (impor KRL CRRC Sifang maupun rangkaian produksi PT INKA) guna menghindari stagnasi layanan.
 
 ### 4.2. Mengapa Membandingkan SARIMAX dan LightGBM?
 - **SARIMAX (Parametrik Linear)**:
-  Sangat unggul dalam mengekstrapolasi struktur musiman tahunan yang kaku dan tren jangka panjang. SARIMAX menang di horizon jauh ($h=4, 5, 6$) dengan MASE stabil di kisaran 0.501–0.627 karena batasan struktural ARIMA mencegah model membuat proyeksi liar (*wild extrapolation*).
+   Sangat unggul pada subset bersih untuk horizon jauh ($h=4, 5, 6$), dengan MASE 0,482; 0,440; dan 0,532. Namun, SARIMAX bukan model ramalan final.
 - **LightGBM Multi-Horizon (Non-Linear Machine Learning)**:
-  Sangat adaptif menangkap hubungan non-linear interaksi lokal antara moving average jangka pendek (`roll_mean_3`) dan jumlah hari kerja aktual. LightGBM menang telak pada horizon pendek-menengah ($h=2$ MASE = 0.495 dan $h=3$ MASE = 0.500).
+   LightGBM per hari kerja menjadi model ramalan final. Pada subset bersih, LightGBM memiliki MASE 0,394; 0,561; dan 0,567 untuk $h=1,2,3$, serta dipilih melalui uji A/B target (MASE agregat 0,554 vs 0,663 untuk target total bulanan).
 
 ---
 
@@ -204,7 +204,7 @@ Berikut adalah tabel rekapitulasi performa seluruh model yang dievaluasi melalui
 2. **Korelasi Hari Raya Idul Fitri (`is_lebaran`) $\to$ Negatif Signifikan (-0.428)**:
    Pada bulan Lebaran terjadi eksodus tahunan (mudik keluar Jabodetabek) serta libur panjang cuti bersama, menyebabkan kontraksi tajam volume komuter sebesar **-7.2% hingga -14.5%** dibandingkan bulan sebelum dan sesudahnya.
 3. **Korelasi Regressor Eksogen terhadap Akurasi Model**:
-   - Membandingkan SARIMA tanpa eksogen (MASE = 0.656) dengan SARIMAX ber-eksogen (MASE = 0.524) membuktikan bahwa penambahan fitur kalender eksogen memotong kesalahan peramalan sebesar **20.1%**. Variasi kalender hijriah yang bergeser 10–11 hari tiap tahun matahari wajib dipelajari lewat regressor khusus.
+   - Membandingkan SARIMA tanpa eksogen (MASE = 0,656) dengan SARIMAX ber-eksogen (MASE = 0,526) pada subset bersih menunjukkan perbedaan kinerja 0,130 MASE. MASE dinormalisasi dengan rata-rata selisih musiman non-COVID, bukan MAE `seasonal_naive` hasil backtest.
 
 ### 5.2. Korelasi Fitur Lag / Rolling Window terhadap Horizon Peramalan
 - **Fitur Momentum Jangka Pendek (`y_lag0`, `roll_mean_3`)**:
@@ -225,8 +225,8 @@ Berikut adalah tabel rekapitulasi performa seluruh model yang dievaluasi melalui
    Model dengan MAE yang lebih kecil secara alami menghasilkan residual out-of-sample yang lebih rapat. Semakin rapat sebaran residual, semakin ramping interval conformal yang dihasilkan pada tingkat cakupan target yang sama, meminimalkan nilai penalti *Winkler Score*.
 
 ### 5.5. Korelasi Antara Batas Atas Prediksi dan Lapisan Risiko Kapasitas
-- Prediksi titik permintaan di seluruh 6 bulan ke depan berada pada kisaran 30,8 s/d 31,3 juta orang (okupansi titik 90.6% s/d 92.3%, tampak berstatus Waspada).
-- Namun, ketika dikorelasikan dengan **batas atas ketidakpastian conformal 95%**, nilai batas atas menembus angka **34,3 s/d 35,3 juta orang** pada bulan Oktober 2026, Desember 2026, Januari 2027, dan Februari 2027 (okupansi batas atas mencapai **101.0% s/d 104.0%**).
+   - Prediksi titik berada pada kisaran 29.589,4–34.361,6 ribu penumpang. Dengan ambang dasar 34.000, status Waspada muncul pada September, November, Januari, dan Februari; status Kritis muncul pada Oktober dan Desember.
+   - Batas atas interval 95% mencapai 35.055,0 ribu pada Oktober dan 37.864,7 ribu pada Desember, sehingga kedua bulan tersebut berstatus Kritis. Empat bulan lain tetap Waspada karena batas atasnya melewati ambang waspada 30.600.
 - Korelasi ini membuktikan fungsi krusial sistem cerdas: **mencegah ilusi rasa aman (*false sense of security*)**. Jika manajemen hanya melihat prediksi titik, mereka akan menyimpulkan kapasitas masih aman. Namun dengan mengintegrasikan batas atas conformal, sistem mendeteksi risiko nyata lonjakan penumpang yang melampaui kapasitas fisik armada.
 
 ---
@@ -255,5 +255,5 @@ Berikut adalah tabel rekapitulasi performa seluruh model yang dievaluasi melalui
 
 Seluruh tahapan dari persiapan data, analisis eksploratif, rekayasa fitur anti-kebocoran, rolling-origin backtest, pemodelan parametrik SARIMAX, machine learning LightGBM, kalibrasi conformal prediction, hingga evaluasi risiko kapasitas telah tuntas dikerjakan dan memenuhi seluruh spesifikasi kontrak kerja di `README.md`.
 
-Model cerdas yang dikembangkan terbukti unggul secara signifikan dibanding model baseline (MASE 0.524 vs 1.086), interval prediksi yang dihasilkan memiliki validitas empiris tinggi (PICP 82–85% untuk nominal 80%, dan 100% untuk nominal 95%), serta berhasil mentranslasikan ketidakpastian matematis menjadi sistem pendukung keputusan yang berdampak nyata bagi operasional transportasi publik Jabodetabek.
+Model ramalan final adalah LightGBM per hari kerja, sedangkan SARIMAX menjadi model terbaik hanya pada subset bersih. Dibandingkan model baseline pada subset bersih, SARIMAX mencatat MASE 0,526 dan LightGBM 0,554, dengan MASE dinormalisasi oleh rata-rata selisih musiman non-COVID. Evaluasi PICP bergulir menunjukkan cakupan interval 80% sebesar 30,0%–73,7% dan interval 95% sebesar 87,5%–92,9%, sehingga seluruhnya masih di bawah target nominal. Hasil ini tetap dapat digunakan sebagai indikator risiko, tetapi tidak boleh dipahami sebagai jaminan cakupan.
 

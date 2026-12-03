@@ -12,7 +12,7 @@ const PAGES = [
   ['dashboard', 'Dashboard', '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'],
   ['prediksi', 'Prediksi Penumpang', '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'],
   ['historis', 'Analisis Historis', '<path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 5-6"/>'],
-  ['risiko', 'Risiko Kapasitas', '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'],
+  ['risiko', 'Tingkat kepadatan', '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'],
   ['unggah', 'Unggah Data', '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>'],
   ['chat', 'Asisten AI', '<rect x="3" y="11" width="18" height="10" rx="3"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 15h.01M16 15h.01"/>']
 ];
@@ -25,7 +25,8 @@ const risk = (u95, thr) => {
   const p = (u95 / thr) * 100;
   return { s: p >= 100 ? 'kritis' : p >= 90 ? 'waspada' : 'aman', p };
 };
-const badge = (s) => `<span class="badge ${s || ''}">${s ? s.toUpperCase() : 'Menunggu data'}</span>`;
+const STATUS_LABEL = { aman: 'Lancar', waspada: 'Padat', kritis: 'Sangat padat' };
+const badge = (s) => `<span class="badge ${s || ''}">${s ? (STATUS_LABEL[s] || s).toUpperCase() : 'Menunggu data'}</span>`;
 
 /* ---------- Data ---------- */
 function demoData() { // DATA DEMO: sintetis, hanya untuk pratinjau tampilan
@@ -224,13 +225,14 @@ const pages = {
       <div class="card k1"><div class="ch"><div><h2>Prediksi bulan berikutnya</h2><div class="sub">${f1 ? bln(f1.bulan) : 'Menunggu data'}</div></div>${arr('#prediksi')}</div><div class="num">${num(f1?.titik)}</div></div>
       <div class="card k3"><div class="ch"><div><h2>Skenario padat (95%)</h2><div class="sub">Kemungkinan terburuk, bukan angka pasti</div></div>${arr('#risiko')}</div><div class="num">${num(f1?.u95)}</div></div>
       <div class="card cc"><div class="ch"><div><h2>Tren historis dan prediksi</h2><div class="sub">ribu penumpang, aktual vs prediksi validasi (bulan bersih COVID), interval 80% dan 95%</div></div><div class="hr"><div class="seg" id="win"><button data-n="12">12 bln</button><button data-n="36" class="on">36 bln</button><button data-n="9999">Semua</button></div>${arr('#prediksi')}</div></div><div class="chart">${hasF() ? '<canvas id="c1"></canvas>' : empty()}</div></div>
-      <div class="card navy st"><div class="ch"><div><h2>Status risiko kapasitas</h2><div class="sub">Berdasarkan skenario padat (95%)</div></div>${arr('#risiko')}</div>
+      <div class="card navy st"><div class="ch"><div><h2>Tingkat kepadatan</h2><div class="sub">Berdasarkan skenario padat (95%)</div></div>${arr('#risiko')}</div>
         ${badge(r1.s)}<div class="num">${r1.p != null ? pf.format(r1.p) + '%' : '--'} <small style="color:#9fb0cc">dari kapasitas</small></div>
         <div class="bar"><b style="width:${Math.min(r1.p || 0, 100)}%;background:${COL[r1.s] || '#94a3b8'}"></b></div>
         <dl><dt>Skenario padat (95%)</dt><dd>${fmt(f1?.u95)}</dd><dt>Kapasitas layanan</dt><dd>${fmt(ambang)}</dd></dl>
         <p class="why">${r1.s ? `Status ${KRLInsight.statusLabel(r1.s)}: skenario padat setara ${pf.format(r1.p)}% dari kapasitas layanan. Artinya, jika penumpang lebih ramai dari perkiraan, kapasitas bisa terlampaui.` : 'Status muncul setelah prediksi dan kapasitas layanan tersedia.'}</p></div>
-      <div class="card tb"><div class="ch"><div><h2>Prediksi dan risiko per bulan</h2><div class="sub">Enam bulan ke depan</div></div>${arr('#risiko')}</div><div class="tbl">${F.length ? '<table><tr><th>Bulan</th><th>Perkiraan (ribu)</th><th>Skenario padat (95%) (ribu)</th><th>Tingkat keterisian</th><th>Status</th></tr>' + F.map((r) => { const k = rr(r); return `<tr><td>${bln(r.bulan)}</td><td>${fmt(r.titik)}</td><td>${fmt(r.u95)}</td><td>${k.p != null ? pf.format(k.p) + '%' : '--'}</td><td>${badge(k.s)}</td></tr>`; }).join('') + '</table>' : empty()}</div></div>
+      <div class="card tb"><div class="ch"><div><h2>Prediksi dan tingkat kepadatan per bulan</h2><div class="sub">Enam bulan ke depan</div></div>${arr('#risiko')}</div><div class="tbl">${F.length ? '<table><tr><th>Bulan</th><th>Perkiraan (ribu)</th><th>Skenario padat (95%) (ribu)</th><th>Tingkat keterisian</th><th>Status</th></tr>' + F.map((r) => { const k = rr(r); return `<tr><td>${bln(r.bulan)}</td><td>${fmt(r.titik)}</td><td>${fmt(r.u95)}</td><td>${k.p != null ? pf.format(k.p) + '%' : '--'}</td><td>${badge(k.s)}</td></tr>`; }).join('') + '</table>' : empty()}</div></div>
       <div class="card ins"><div class="ch"><div><h2>Ringkasan insight</h2><div class="sub">Dari data yang tersedia</div></div></div>
+         <p class="meta">Tingkat kepadatan dihitung dari skenario padat (batas atas 95%) terhadap ambang 34.000 yang merupakan asumsi proyek; merupakan indikasi, bukan kepastian.</p>
         <p class="insight-conclusion">${insight.conclusion}</p>
         ${insight.points.length ? '<ul class="insight-list">' + insight.points.map((p) => `<li><span class="dot ${p.status}"></span><span>${p.text}</span></li>`).join('') + '</ul>' : ''}
         ${insight.actions.length ? `<div class="insight-actions"><h3>Saran tindakan</h3><ol>${insight.actions.map((a) => `<li>${a}</li>`).join('')}</ol></div>` : ''}
@@ -285,8 +287,8 @@ const pages = {
   },
 
   risiko() {
-    $('#view').innerHTML = head('Risiko Kapasitas', 'Skenario padat (95%) dibandingkan kapasitas layanan') + `
-    <div class="note">Kapasitas layanan adalah <b>parameter sistem</b>, bukan kapasitas resmi. Perkiraan bulanan juga <b>bukan</b> okupansi penumpang di dalam kereta pada satu waktu. Aturan status: Aman di bawah 90%, Waspada 90% hingga di bawah 100%, Kritis 100% atau lebih.</div>
+    $('#view').innerHTML = head('Tingkat Kepadatan', 'Skenario padat (95%) dibandingkan kapasitas layanan') + `
+    <div class="note">Tingkat kepadatan dihitung dari skenario padat (batas atas 95%) terhadap ambang 34.000 yang merupakan asumsi proyek; merupakan indikasi, bukan kepastian. Kapasitas layanan bukan kapasitas resmi. Perkiraan bulanan bukan okupansi penumpang di dalam kereta pada satu waktu.</div>
     <div class="tools"><label>Kapasitas layanan (ribu penumpang) <input type="number" id="thr" min="0" step="100" value="${ambang ?? ''}" placeholder="Menunggu data"></label></div>
     <div class="grid g2"><div class="card"><h2>Skenario padat (95%) vs kapasitas (ribu penumpang)</h2><div class="chart">${hasF() ? '<canvas id="r1"></canvas>' : empty()}</div></div>
     <div class="card"><h2>Sensitivitas kapasitas</h2><div id="sens">${empty()}</div></div></div>

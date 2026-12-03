@@ -7,7 +7,7 @@
   else root.KRLChat = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const STATUS = ["aman", "waspada", "kritis", "belum_ditentukan"];
-  const STATUS_LABEL = { aman: "Aman", waspada: "Waspada", kritis: "Kritis", belum_ditentukan: "Belum ditentukan" };
+  const STATUS_LABEL = { aman: "Lancar", waspada: "Padat", kritis: "Sangat padat", belum_ditentukan: "Belum ditentukan" };
   const MAX_HISTORY = 6;
   const MAX_MESSAGE = 500;
   const MON = ["januari", "februari", "maret", "april", "mei", "juni", "juli", "agustus", "september", "oktober", "november", "desember"];

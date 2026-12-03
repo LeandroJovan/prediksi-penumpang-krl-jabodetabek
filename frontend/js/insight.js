@@ -43,9 +43,9 @@
   }
 
   function statusLabel(s) {
-    if (s === "kritis") return "Kritis";
-    if (s === "waspada") return "Waspada";
-    if (s === "aman") return "Aman";
+    if (s === "kritis") return "Sangat padat";
+    if (s === "waspada") return "Padat";
+    if (s === "aman") return "Lancar";
     return "Belum ditentukan";
   }
 
@@ -120,7 +120,7 @@
 
     let conclusion;
     if (kritis.length > 0) {
-      conclusion = `${kritis.length} dari ${n} bulan ke depan diperkirakan berisiko melebihi kapasitas layanan. Puncaknya ${blnFull(peak.bulan)}.`;
+      conclusion = `${kritis.length} dari ${n} bulan ke depan diperkirakan sangat padat (skenario padatnya mencapai ambang). Puncaknya ${blnFull(peak.bulan)}.`;
     } else if (waspada.length > 0) {
       conclusion = `Tidak ada bulan yang diperkirakan melebihi kapasitas, tetapi ${waspada.length} dari ${n} bulan perlu diawasi. Puncaknya ${blnFull(peak.bulan)}.`;
     } else {
@@ -152,7 +152,7 @@
 
     const actions = [];
     if (kritis.length > 0) {
-      actions.push(`Tambah perjalanan atau rangkaian pada bulan Kritis, terutama ${blnFull(peak.bulan)}.`);
+      actions.push(`Tambah perjalanan atau rangkaian pada bulan sangat padat, terutama ${blnFull(peak.bulan)}.`);
     }
     if (kritis.length > 0 || waspada.length > 0) {
       actions.push(`Atur arus penumpang di stasiun padat pada jam sibuk, terutama ${blnFull(peak.bulan)}.`);

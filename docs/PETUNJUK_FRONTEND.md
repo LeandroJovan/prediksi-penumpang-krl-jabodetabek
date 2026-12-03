@@ -8,7 +8,7 @@ Dokumen ini disusun khusus sebagai panduan desain dan antarmuka bagi pengembang 
 ## 1. Tanggung Jawab Tim Front-End
 1. Menyajikan dashboard interaktif yang mudah dipahami oleh dosen, operator KRL (PT KAI Commuter), dan pengambil kebijakan (DJKA Kemenhub).
 2. Memfasilitasi interaksi pengguna (slider ambang kapasitas, pemilihan tingkat interval 80% vs 95%).
-3. Menerjemahkan angka probabilitas batas atas menjadi sistem peringatan visual yang jelas (**Aman**, **Waspada**, **Kritis**).
+3. Menerjemahkan angka batas atas menjadi label kepadatan yang jelas (**Lancar**, **Padat**, **Sangat padat**).
 
 ---
 
@@ -57,14 +57,14 @@ Front-End harus menyediakan kontrol berikut:
      - `95% (Konservatif / Standar Peringatan Risiko)` -> Menggunakan kolom `batas_atas_95`.
      - `80% (Moderat)` -> Menggunakan kolom `batas_atas_80`.
 3. **Pilihan Model**:
-   - Dropdown antara `LightGBM (Multi-Horizon)` dan `SARIMAX`.
+   - Dropdown antara `LightGBM (Multi-Horizon, per hari kerja)` sebagai model ramalan final dan `SARIMAX` sebagai pembanding (terbaik hanya pada subset bersih).
 
 ### B. Kartu Ringkasan Atas (KPI Cards)
 Tampilkan 4 kartu ringkasan di bagian atas dashboard:
 1. **Rata-rata Prediksi 6 Bulan**: Menampilkan rata-rata titik permintaan (misal `31.139 ribu`).
 2. **Puncak Batas Atas**: Menampilkan nilai tertinggi dari batas atas interval (misal `35.355 ribu`).
 3. **Ambang Kapasitas Aktif**: Menampilkan nilai slider kapasitas saat ini.
-4. **Status Risiko Global**: Badge warna besar status terburuk dari 6 bulan ke depan (`KRITIS 🚨`, `WASPADA ⚠️`, atau `AMAN ✅`).
+4. **Tingkat Kepadatan**: Badge warna besar tingkat tertinggi dari 6 bulan ke depan (`SANGAT PADAT`, `PADAT`, atau `LANCAR`).
 
 ### C. Grafik Time Series dengan Pita Ketidakpastian
 Grafik peramalan harus memuat 4 lapisan:
@@ -83,9 +83,9 @@ Wajib menggunakan palet warna standar berikut pada kartu, tabel, dan grafik:
 
 | Status | Logika Kondisi | Warna HEX | Background CSS | Keterangan untuk Pengguna |
 |:---:|---|:---:|---|---|
-| **Aman** | Batas atas $< 90\%$ kapasitas | `#28a745` | `#e6ffec` (Teks: `#006622`) | Beban penumpang aman, kapasitas mencukupi. |
-| **Waspada** | $90\% \le$ Batas atas $< 100\%$ | `#ffc107` | `#fff0cc` (Teks: `#996600`) | Potensi kepadatan tinggi pada jam sibuk. |
-| **Kritis** | Batas atas $\ge 100\%$ kapasitas | `#dc3545` | `#ffcccc` (Teks: `#990000`) | Risiko overcapacity dan penumpukan peron. |
+| **Lancar** | Batas atas $< 90\%$ kapasitas | `#28a745` | `#e6ffec` (Teks: `#006622`) | Skenario padat masih di bawah ambang. |
+| **Padat** | $90\% \le$ Batas atas $< 100\%$ | `#ffc107` | `#fff0cc` (Teks: `#996600`) | Skenario padat mendekati ambang. |
+| **Sangat padat** | Batas atas $\ge 100\%$ kapasitas | `#dc3545` | `#ffcccc` (Teks: `#990000`) | Skenario padat mencapai atau melewati ambang. |
 
 ---
 

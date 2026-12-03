@@ -37,7 +37,7 @@ from backend.app.services.risk import calculate_risk
 
 logger = logging.getLogger("krl_backend.chat")
 
-STATUS_LABEL = {"kritis": "Kritis", "waspada": "Waspada", "aman": "Aman", "belum_ditentukan": "Belum ditentukan"}
+STATUS_LABEL = {"kritis": "Sangat padat", "waspada": "Padat", "aman": "Lancar", "belum_ditentukan": "Belum ditentukan"}
 SUGGESTIONS = {
     "default": [
         "Ringkasan proyeksi 6 bulan ke depan",

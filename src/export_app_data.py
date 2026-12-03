@@ -24,8 +24,8 @@ import config as cfg
 import metrics as mt
 
 PATH_DATA_FINAL = os.path.join(DIR_ROOT, "data", "processed", "data_final.csv")
-PATH_METRIK_BASELINE = os.path.join(DIR_ROOT, "outputs", "metrik_baseline.csv")
-PATH_BACKTEST_BASELINE = os.path.join(DIR_ROOT, "outputs", "backtest_baseline.csv")
+PATH_METRIK_BASELINE = os.path.join(DIR_ROOT, "outputs", "metrik_komparasi_final.csv")
+PATH_BACKTEST_BASELINE = os.path.join(DIR_ROOT, "outputs", "backtest_final_semua_model.csv")
 PATH_PREDIKSI = os.path.join(DIR_ROOT, "outputs", "prediksi_future_6bln.csv")
 PATH_BACKTEST_FINAL = os.path.join(DIR_ROOT, "outputs", "backtest_final_semua_model.csv")
 PATH_Q_HAT = os.path.join(DIR_ROOT, "outputs", "q_hat_conformal.csv")
@@ -177,7 +177,7 @@ def generate_dashboard_data():
         interval_metrics_bersih = {}
         if os.path.exists(PATH_BACKTEST_BASELINE):
             bt_df = pd.read_csv(PATH_BACKTEST_BASELINE)
-            for m_key in ["naive", "seasonal_naive", "ETS"]:
+            for m_key in ["naive", "seasonal_naive", "ETS", "SARIMAX", "LightGBM"]:
                 # kalibrasi pada pasca-COVID (bersih == 1)
                 sub_cal = bt_df[(bt_df["model"] == m_key) & (bt_df["bersih"] == 1)]
                 err_cal = np.abs(sub_cal["y_true"] - sub_cal["y_pred"])
@@ -201,7 +201,7 @@ def generate_dashboard_data():
         for item in evaluasi_keseluruhan:
             m_name = item["model"]
             # Temukan baris di m_df untuk subset 'semua'
-            key = "ETS" if m_name == "ETS (Holt-Winters)" else ("seasonal_naive" if m_name == "Seasonal Naive" else m_name.lower())
+            key = {"Naive": "naive", "Seasonal Naive": "seasonal_naive", "ETS (Holt-Winters)": "ETS", "SARIMAX": "SARIMAX", "LightGBM": "LightGBM"}[m_name]
             row = m_df[(m_df["subset"] == "semua") & (m_df["model"] == key)]
             if len(row) > 0:
                 item["mase"] = round(float(row["MASE"].values[0]), 2)
@@ -217,7 +217,7 @@ def generate_dashboard_data():
         # Isi metrik pasca-COVID (bersih)
         for item in evaluasi_pasca_covid:
             m_name = item["model"]
-            key = "ETS" if m_name == "ETS (Holt-Winters)" else ("seasonal_naive" if m_name == "Seasonal Naive" else m_name.lower())
+            key = {"Naive": "naive", "Seasonal Naive": "seasonal_naive", "ETS (Holt-Winters)": "ETS", "SARIMAX": "SARIMAX", "LightGBM": "LightGBM"}[m_name]
             row = m_df[(m_df["subset"] == "bersih") & (m_df["model"] == key)]
             if len(row) > 0:
                 item["mase"] = round(float(row["MASE"].values[0]), 2)
@@ -267,7 +267,7 @@ def generate_dashboard_data():
         },
         "ambang_kapasitas": {
             "nilai": ambang_nilai,
-            "keterangan": "Parameter sistem (kapasitas operasional representatif KRL Jabodetabek)"
+            "keterangan": "Asumsi proyek (parameter sistem, bukan kapasitas resmi)"
         },
         "historis": historis,
         "forecast": forecast,

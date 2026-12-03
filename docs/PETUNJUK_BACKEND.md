@@ -129,11 +129,13 @@ Server akan berjalan di: `http://localhost:5000`
 - **Response `200 OK`**:
   ```json
   [
-    {"model": "SARIMAX", "MAE": 1022.5, "RMSE": 1286.5, "MAPE_%": 3.59, "MASE": 0.524},
-    {"model": "LightGBM", "MAE": 1170.8, "RMSE": 1521.4, "MAPE_%": 3.95, "MASE": 0.600},
-    {"model": "ETS_tanpa_musim", "MAE": 1527.9, "RMSE": 1877.2, "MAPE_%": 5.25, "MASE": 0.783}
-  ]
-  ```
+    {"model": "SARIMAX", "MAE": 1025.5, "RMSE": 1292.1, "MAPE_%": 3.60, "MASE": 0.526},
+     {"model": "LightGBM", "MAE": 1080.1, "RMSE": 1337.7, "MAPE_%": 3.68, "MASE": 0.554},
+     {"model": "ETS_tanpa_musim", "MAE": 1527.9, "RMSE": 1877.2, "MAPE_%": 5.25, "MASE": 0.783}
+   ]
+   ```
+
+MASE dinormalisasi dengan rata-rata `|y[t] - y[t-12]|` pada pasangan non-COVID (`src/metrics.py:49-64`), bukan MAE `seasonal_naive` hasil backtest.
 
 ---
 

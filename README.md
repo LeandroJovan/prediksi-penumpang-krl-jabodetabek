@@ -147,7 +147,7 @@ data sampai titik waktu tertentu, meramal 1–6 bulan ke depan, lalu jendela lat
 
 | Metrik | Mengukur | Arah |
 |---|---|---|
-| MASE | Akurasi titik relatif terhadap seasonal naive | Makin kecil makin baik (di bawah 1 berarti lebih baik dari naive) |
+| MASE | MAE dibagi rata-rata selisih musiman non-COVID `\|y[t] - y[t-12]\|` (`src/metrics.py:49-64`) | Makin kecil makin baik (di bawah 1 berarti lebih baik dari skala selisih musiman) |
 | PICP | Persentase nilai aktual yang masuk interval | Mendekati level nominal (80% atau 95%) |
 | MPIW | Rata-rata lebar interval | Makin kecil makin baik, asal PICP terpenuhi |
 | Winkler score | Lebar interval ditambah penalti jika aktual di luar interval | Makin kecil makin baik |
@@ -260,12 +260,13 @@ Buka browser pada: `http://localhost:8000` (atau gunakan Live Server di VS Code)
 - **Kekuatan musiman (STL)**: Sangat kuat dengan penurunan signifikan di bulan Idul Fitri (rata-rata **-7.2%** dibanding bulan tetangga).
 - **Hipotesis tren pasca-COVID**: Slope linear **+0.188 juta penumpang/bulan** (~8.2% per tahun, p < 0.001). Data membuktikan bahwa permintaan tetap bertumbuh namun mulai tertahan oleh batas atas kapasitas pada jam sibuk.
 - **Kemenangan Model Cerdas vs Baseline (Periode Bersih)**:
-  - **SARIMAX (0,1,1)(0,1,1)12**: **MASE = 0.524** | MAE = 1.022 ribu orang (~33% lebih akurat dari ETS).
-  - **LightGBM Multi-Horizon**: **MASE = 0.600** | MAE = 1.170 ribu orang (terbaik di horizon h=2 dan h=3).
+  - **SARIMAX (0,1,1)(0,1,1)12**: **MASE = 0.526** | MAE = 1.025,5 ribu orang. Terbaik hanya pada subset bersih; bukan model ramalan final.
+  - **LightGBM Multi-Horizon (target per hari kerja)**: **MASE = 0.554** | MAE = 1.080,1 ribu orang. Model ramalan final (menang uji A/B: 0,554 vs 0,663 untuk target total bulanan).
   - **Baseline Pembanding**: ETS (MASE = 0.783), Naive (0.794), Seasonal Naive (1.086).
 - **Kualitas Interval Prediksi (Conformal Prediction)**:
-  - Interval 80% menghasilkan cakupan empiris (**PICP**) sebesar **82.4% – 85.7%**.
-  - Interval 95% menjamin cakupan 100% pada periode evaluasi, andal untuk dasar peringatan risiko kapasitas.
+  - PICP bergulir (`outputs/metrik_interval_conformal.csv`), interval 80%: 72,7% (h=1), 73,7% (h=2), 50,0% (h=3), 64,3% (h=4), 58,3% (h=5), 30,0% (h=6). Semua di bawah target 80%.
+  - PICP bergulir interval 95%: 90,9%, 89,5%, 87,5%, 92,9%, 91,7%, 90,0% (h=1..6). Semua di bawah target 95%.
+  - Interval ramalan final memakai `q_hat` global dari residual subset bersih; PICP bergulir hanya ukuran kejujuran.
 
 ## 11. Keterbatasan
 

@@ -54,7 +54,7 @@ TEXT = {
             "Perkiraan penumpang tetap dapat dilihat pada detail teknis."
         ),
         "concl_kritis": (
-            "{k} dari {n} bulan ke depan diperkirakan berisiko melebihi kapasitas layanan. "
+            "{k} dari {n} bulan ke depan diperkirakan sangat padat (skenario padatnya mencapai ambang). "
             "Puncaknya {period}."
         ),
         "concl_waspada": (
@@ -73,7 +73,7 @@ TEXT = {
         "low_waspada": "Bulan yang perlu diawasi",
         "low_other": "Bulan dengan tekanan paling rendah",
         "lowest": "{label}: {period}. Skenario padat {upper} juta ({pct}% dari kapasitas).",
-        "act_add": "Tambah perjalanan atau rangkaian pada bulan Kritis, terutama {period}.",
+        "act_add": "Tambah perjalanan atau rangkaian pada bulan sangat padat, terutama {period}.",
         "act_crowd": "Atur arus penumpang di stasiun padat pada jam sibuk, terutama {period}.",
         "act_keep": "Pertahankan jadwal operasional dan pantau data aktual bulan baru.",
     },
@@ -92,7 +92,7 @@ TEXT = {
             "Passenger forecasts are still available in the technical details."
         ),
         "concl_kritis": (
-            "{k} of the next {n} months are forecast to risk exceeding service capacity. "
+            "{k} of the next {n} months are forecast to be very crowded (the busy scenario reaches the threshold). "
             "The peak is {period}."
         ),
         "concl_waspada": (

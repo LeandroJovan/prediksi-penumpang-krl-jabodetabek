@@ -100,7 +100,7 @@ Proyek ini dibangun secara modular mengikuti arsitektur 9 tahapan:
      - Variasi *Per-Hari Kalender:* Meramal rata-rata harian terlebih dahulu, lalu dikalikan jumlah hari kalender target.
 
 5. **Tahap 5: Model Utama (`notebooks/04_baseline_sarimax.ipynb`, `notebooks/05_lightgbm_conformal.ipynb`)**
-   - **SARIMAX:** Model deret waktu klasik dengan regressor eksogen (`jumlah_hari_kerja`, `is_lebaran`, `is_covid`).
+   - **SARIMAX:** Model deret waktu klasik dengan regressor eksogen (`jumlah_hari_kerja`, `is_lebaran`, `is_covid`). Terbaik hanya pada subset bersih (MASE 0,526); bukan model ramalan final. Model ramalan final: LightGBM per hari kerja.
    - **LightGBM:** Model *Gradient Boosted Decision Trees* tabular menggunakan pendekatan peramalan langsung (*Direct Multi-Horizon Forecasting*, membuat 1 model spesifik per horizon $h$). Dilatih untuk regresi titik (objektif L2/L1) dan regresi kuantil (*Quantile Regression* pada kuantil 0.025, 0.10, 0.50, 0.90, 0.975).
 
 6. **Tahap 6: Interval Prediksi & Conformal Prediction (`notebooks/05_lightgbm_conformal.ipynb`)**
@@ -130,9 +130,9 @@ Proyek ini dibangun secara modular mengikuti arsitektur 9 tahapan:
 
 ### A. Metrik Akurasi Titik (Point Forecast):
 1. **MASE (Mean Absolute Scaled Error):**
-   $$\text{MASE} = \frac{\text{MAE}}{\frac{1}{N-12}\sum_{t=13}^N |y_t - y_{t-12}|}$$
+   $$\text{MASE} = \frac{\text{MAE}}{\operatorname{mean}_{t:\,COVID_t=0,\,COVID_{t-12}=0}|y_t-y_{t-12}|}$$
    - Metrik utama proyek. Nilai skala musiman dihitung hanya pada periode non-COVID agar pembagi tidak terdistorsi.
-   - $\text{MASE} < 1.0$ membuktikan model lebih baik daripada Seasonal Naive.
+   - MASE < 1.0 berarti MAE model lebih kecil daripada skala rata-rata selisih musiman non-COVID; MASE bukan pembagian terhadap MAE `seasonal_naive` hasil backtest.
 2. **RMSE (Root Mean Squared Error):** Mengukur deviasi dengan bobot penalti lebih besar pada error ekstrem.
 3. **MAE (Mean Absolute Error):** Rata-rata selisih absolut dalam ribuan penumpang.
 4. *(Catatan Metrik MAPE):* MAPE hanya menjadi metrik pendamping, karena nilainya tidak stabil pada April–Mei 2020 saat penumpang anjlok akibat PSBB ketat.
